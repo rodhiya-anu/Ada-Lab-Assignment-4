@@ -1,0 +1,175 @@
+import time
+import matplotlib.pyplot as plt
+
+flights = [('F1', 9, 11), ('F2', 10, 12), ('F3', 12, 14)]
+crew = ['C1', 'C2']
+
+assignment = {}
+
+def is_valid(flight, crew_member, assignment):
+    f_start, f_end = flight[1], flight[2]
+
+    for f, c in assignment.items():
+        if c == crew_member:
+            start, end = f[1], f[2]
+            if not (f_end <= start or f_start >= end):
+                return False
+    return True
+
+def backtrack(index):
+    if index == len(flights):
+        return True
+
+    flight = flights[index]
+
+    for c in crew:
+        if is_valid(flight, c, assignment):
+            assignment[flight] = c
+            if backtrack(index + 1):
+                return True
+            del assignment[flight]
+
+    return False
+
+print("\nBacktracking (Crew Scheduling):")
+if backtrack(0):
+    print(assignment)
+else:
+    print("No solution found")
+
+class Item:
+    def __init__(self, value, weight):
+        self.value = value
+        self.weight = weight
+        self.ratio = value / weight
+
+def bound(items, capacity, index, curr_weight, curr_value):
+    if curr_weight >= capacity:
+        return 0
+
+    profit_bound = curr_value
+    total_weight = curr_weight
+
+    for i in range(index, len(items)):
+        if total_weight + items[i].weight <= capacity:
+            total_weight += items[i].weight
+            profit_bound += items[i].value
+        else:
+            remain = capacity - total_weight
+            profit_bound += items[i].ratio * remain
+            break
+
+    return profit_bound
+
+def knapsack_bb(items, capacity):
+    items.sort(key=lambda x: x.ratio, reverse=True)
+
+    def helper(index, curr_weight, curr_value):
+        if index == len(items):
+            return curr_value
+
+        if bound(items, capacity, index, curr_weight, curr_value) <= curr_value:
+            return 0
+
+        include = 0
+        if curr_weight + items[index].weight <= capacity:
+            include = helper(index + 1,
+                             curr_weight + items[index].weight,
+                             curr_value + items[index].value)
+
+        exclude = helper(index + 1, curr_weight, curr_value)
+
+        return max(include, exclude)
+
+    return helper(0, 0, 0)
+
+items = [Item(60, 10), Item(100, 20), Item(120, 30)]
+print("\nBranch and Bound Knapsack:", knapsack_bb(items, 50))
+
+# Naive Algorithm
+def naive_search(text, pattern):
+    count = 0
+    matches = []
+
+    for i in range(len(text) - len(pattern) + 1):
+        j = 0
+        while j < len(pattern) and text[i + j] == pattern[j]:
+            count += 1
+            j += 1
+        if j == len(pattern):
+            matches.append(i)
+
+    return matches, count
+
+# KMP Algorithm
+def compute_lps(pattern):
+    lps = [0] * len(pattern)
+    length = 0
+    i = 1
+
+    while i < len(pattern):
+        if pattern[i] == pattern[length]:
+            length += 1
+            lps[i] = length
+            i += 1
+        else:
+            if length != 0:
+                length = lps[length - 1]
+            else:
+                lps[i] = 0
+                i += 1
+    return lps
+
+def kmp_search(text, pattern):
+    lps = compute_lps(pattern)
+    i = j = 0
+    matches = []
+    count = 0
+
+    while i < len(text):
+        count += 1
+        if text[i] == pattern[j]:
+            i += 1
+            j += 1
+
+        if j == len(pattern):
+            matches.append(i - j)
+            j = lps[j - 1]
+
+        elif i < len(text) and text[i] != pattern[j]:
+            if j != 0:
+                j = lps[j - 1]
+            else:
+                i += 1
+
+    return matches, count
+
+text = "ABABDABACDABABCABAB"
+pattern = "ABABCABAB"
+
+print("\nNaive Search:", naive_search(text, pattern))
+print("KMP Search:", kmp_search(text, pattern))
+
+sizes = [100, 500, 1000, 2000]
+naive_times = []
+kmp_times = []
+
+for n in sizes:
+    text = "A" * n + "B"
+    pattern = "AB"
+
+    start = time.time()
+    naive_search(text, pattern)
+    naive_times.append(time.time() - start)
+
+    start = time.time()
+    kmp_search(text, pattern)
+    kmp_times.append(time.time() - start)
+
+plt.plot(sizes, naive_times, label="Naive")
+plt.plot(sizes, kmp_times, label="KMP")
+plt.xlabel("Text Size")
+plt.ylabel("Time")
+plt.title("String Matching Comparison")
+plt.legend()
+plt.show()
